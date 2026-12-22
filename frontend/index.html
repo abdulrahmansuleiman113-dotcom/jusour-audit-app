@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -10,6 +10,7 @@
       --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --border: #334155;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    html { scroll-behavior: smooth; }
     body { margin: 0; background: var(--bg); color: var(--text); }
     #splash {
       position: fixed; inset: 0; z-index: 999;
@@ -45,9 +46,8 @@
       border-radius: 10px; padding: 10px 12px; font-size: 14px;
     }
     input:disabled, select:disabled { background: #172033; color: #cbd5e1; opacity: .85; }
-    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 14px; }
-    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 14px; align-items: start; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; scroll-margin-top: 16px; }
     .list { max-height: 72vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
     .item { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
     .item.active { border-color: var(--accent); outline: 1px solid var(--accent); }
@@ -66,6 +66,12 @@
     @media (max-width: 650px) { .grid-2 { grid-template-columns: 1fr; } }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .back-to-list-btn { display: none; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .list { max-height: none; overflow: visible; }
+      .back-to-list-btn { display: inline-flex; align-items: center; gap: 6px; }
+    }
     #toast { position: fixed; bottom: 16px; left: 16px; z-index: 998; background: #0b1220; border: 1px solid var(--accent); color: #fff; padding: 10px 14px; border-radius: 10px; display: none; font-size: 13px; }
   </style>
 </head>
@@ -110,7 +116,7 @@
       </div>
     </div>
 
-    <div class="controls">
+    <div class="controls" id="controlsPanel">
       <input id="searchInput" placeholder="بحث مرن: اسم، هاتف، رمز حساب، رقم عميل، عنوان..." />
       <select id="repFilter"><option value="">كل المندوبين</option></select>
       <select id="auditFilter">
@@ -129,11 +135,11 @@
     </div>
 
     <div class="layout">
-      <div class="panel">
+      <div class="panel" id="listPanel">
         <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">النتائج: <strong id="resultCount">0</strong></div>
         <div class="list" id="clientList"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="detailsPanel">
         <div id="emptyState" style="color:var(--muted);text-align:center;padding:40px 10px;">اختر زبوناً من القائمة للبدء بالتدقيق والتعديل.</div>
         <form id="editForm" style="display:none;">
           <div class="card-head">
@@ -141,7 +147,10 @@
               <div class="ref-box"># <span id="roHash">-</span> | مندوب: <span id="roRep">-</span></div>
               <div style="font-size:13px;color:var(--muted);margin-top:4px;">رقم العميل: <strong id="roId">-</strong> | رمز الحساب: <strong id="roAcc">-</strong></div>
             </div>
-            <span id="auditBadge" class="tag-wait">قيد الانتظار</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="btn btn-ghost back-to-list-btn" id="backToListBtn">↑ القائمة</button>
+              <span id="auditBadge" class="tag-wait">قيد الانتظار</span>
+            </div>
           </div>
           <div class="alert-edited" id="alreadyEditedAlert">تنبيه: هذا السجل مُعدَّل مسبقاً بواسطة (<span id="prevAuditor">-</span>).</div>
           <div class="grid-2">
@@ -360,10 +369,24 @@
           <div class="item-top"><span>عميل: ${r['رقم العميل']} | حساب: ${r['رمز الحساب']}</span><span>${r['رقم الهاتف']||''}</span></div>
         </div>`;
       }).join('');
-      list.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => selectClient(el.dataset.id)));
+      list.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => selectClient(el.dataset.id, true)));
     }
 
-    function selectClient(id) {
+    function scrollToDetailsOnMobile() {
+      if (window.innerWidth > 900) return;
+      const target = $('detailsPanel');
+      if (!target) return;
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    $('backToListBtn').addEventListener('click', () => {
+      const target = $('controlsPanel') || $('listPanel');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    function selectClient(id, shouldScroll = false) {
       const row = allRows.find(r => String(r['رقم العميل']) === String(id));
       if (!row) return;
       selectedClientId = String(id);
@@ -393,6 +416,7 @@
       if (currentUser.role === 'admin' && !String(form.elements['المدقق'].value || '').trim()) {
         form.elements['المدقق'].value = currentUser.name || 'admin';
       }
+      if (shouldScroll) scrollToDetailsOnMobile();
     }
 
     async function fetchRows(selectedUser) {
@@ -574,7 +598,7 @@
         const row = allRows.find(r => String(r['رقم العميل']) === String(selectedClientId));
         if (row) Object.assign(row, updates);
         localStorage.setItem(STORAGE_ROWS, JSON.stringify(allRows));
-        updateStats(); applyFilters(); selectClient(selectedClientId);
+        updateStats(); applyFilters(); selectClient(selectedClientId, false);
       } catch (err) { showToast('خطأ بالحفظ: ' + err.message); }
     });
 
