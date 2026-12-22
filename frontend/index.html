@@ -1,0 +1,604 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JUSOUR AL MASHRIQ — نظام تدقيق الزبائن و QR</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card-2: #0b1220; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    #splash {
+      position: fixed; inset: 0; z-index: 999;
+      background: radial-gradient(circle at top, #1d4ed8, #071330 70%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 24px;
+    }
+    .logo { font-size: 42px; font-weight: 900; letter-spacing: 2px; color: #fff; }
+    .sub { color: #bfdbfe; font-size: 15px; }
+    .login-box {
+      display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 340px;
+      background: rgba(11, 18, 32, 0.78); border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px; padding: 18px;
+    }
+    .btn { border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; font-weight: 700; font-size: 14px; }
+    .btn-primary { background: var(--accent); color: #062033; }
+    .btn-ok { background: var(--ok); color: #052e16; }
+    .btn-warn { background: var(--warn); color: #2b1700; }
+    .btn-ghost { background: #334155; color: #f8fafc; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; margin-bottom: 14px;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill { background: var(--card-2); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted); }
+    .pill strong { color: var(--text); }
+    .controls { display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 850px) { .controls { grid-template-columns: 1fr 1fr; } }
+    input, select, textarea {
+      width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    }
+    input:disabled, select:disabled { background: #172033; color: #cbd5e1; opacity: .85; }
+    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 14px; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .list { max-height: 72vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+    .item { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+    .item.active { border-color: var(--accent); outline: 1px solid var(--accent); }
+    .item-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .item-name { font-weight: 700; font-size: 15px; margin: 4px 0; }
+    .tag-done { color: #86efac; background: #14532d; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .tag-wait { color: #fde68a; background: #451a03; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .tag-closed { color: #fca5a5; background: #450a0a; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .card-head {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .ref-box { font-size: 18px; font-weight: 900; color: var(--accent); }
+    .alert-edited { background: #422006; border: 1px solid var(--warn); color: #fef08a; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; display: none; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 650px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    #toast { position: fixed; bottom: 16px; left: 16px; z-index: 998; background: #0b1220; border: 1px solid var(--accent); color: #fff; padding: 10px 14px; border-radius: 10px; display: none; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="splash">
+    <div class="logo">JUSOUR AL MASHRIQ</div>
+    <div class="sub">نظام تدقيق بيانات الزبائن وتوزيع QR</div>
+    <audio id="introAudio" preload="auto"></audio>
+    <div class="login-box">
+      <select id="loginUserInput">
+        <option value="" disabled selected hidden>اختر المستخدم</option>
+        <option value="admin">admin</option>
+        <option value="محمد مرعشلي">محمد مرعشلي</option>
+        <option value="محمد عجمي">محمد عجمي</option>
+        <option value="محمود سلطان">محمود سلطان</option>
+      </select>
+      <input id="loginPinInput" type="password" placeholder="PIN" />
+      <button type="button" class="btn btn-primary" id="enterBtn">دخول النظام</button>
+      <div id="loginError" style="color:#fecaca;font-size:13px;min-height:18px;"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div class="container">
+    <div class="topbar">
+      <div class="badges">
+        <span class="pill">الزبائن: <strong id="totalCount">0</strong></span>
+        <span class="pill">تم التحديث: <strong id="doneCount">0</strong></span>
+        <span class="pill">بانتظار المزامنة: <strong id="queueCount">0</strong></span>
+        <span class="pill" id="netStatus">متصل</span>
+        <span class="pill">المستخدم: <strong id="roleBadge">-</strong></span>
+      </div>
+      <div class="badges">
+        <span id="adminApiBox" style="display:none;gap:6px;align-items:center;">
+          <input id="apiUrlInput" placeholder="رابط Web App (/exec)" style="width:240px;" />
+          <button type="button" class="btn btn-ghost" id="saveApiBtn">حفظ الرابط</button>
+        </span>
+        <button type="button" class="btn btn-primary" id="reloadBtn">تحديث البيانات</button>
+        <button type="button" class="btn btn-warn" id="syncBtn">مزامنة المعلق</button>
+        <button type="button" class="btn btn-ghost" id="logoutBtn">خروج</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <input id="searchInput" placeholder="بحث مرن: اسم، هاتف، رمز حساب، رقم عميل، عنوان..." />
+      <select id="repFilter"><option value="">كل المندوبين</option></select>
+      <select id="auditFilter">
+        <option value="">كل حالات التدقيق</option>
+        <option value="قيد الانتظار">قيد الانتظار</option>
+        <option value="تم التحديث">تم التحديث</option>
+        <option value="مغلق">مغلق</option>
+      </select>
+      <select id="qrFilter">
+        <option value="">كل حالات QR</option>
+        <option value="لم يسلم">لم يسلم</option>
+        <option value="تم التسليم">تم التسليم</option>
+        <option value="مغلق">مغلق</option>
+      </select>
+      <button type="button" class="btn btn-ghost" id="clearFiltersBtn">مسح</button>
+    </div>
+
+    <div class="layout">
+      <div class="panel">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">النتائج: <strong id="resultCount">0</strong></div>
+        <div class="list" id="clientList"></div>
+      </div>
+      <div class="panel">
+        <div id="emptyState" style="color:var(--muted);text-align:center;padding:40px 10px;">اختر زبوناً من القائمة للبدء بالتدقيق والتعديل.</div>
+        <form id="editForm" style="display:none;">
+          <div class="card-head">
+            <div>
+              <div class="ref-box"># <span id="roHash">-</span> | مندوب: <span id="roRep">-</span></div>
+              <div style="font-size:13px;color:var(--muted);margin-top:4px;">رقم العميل: <strong id="roId">-</strong> | رمز الحساب: <strong id="roAcc">-</strong></div>
+            </div>
+            <span id="auditBadge" class="tag-wait">قيد الانتظار</span>
+          </div>
+          <div class="alert-edited" id="alreadyEditedAlert">تنبيه: هذا السجل مُعدَّل مسبقاً بواسطة (<span id="prevAuditor">-</span>).</div>
+          <div class="grid-2">
+            <div><label>اسم العميل *</label><input name="اسم العميل" required /></div>
+            <div><label>المدقق</label><input name="المدقق" required /></div>
+            <div><label>رقم الهاتف *</label><input name="رقم الهاتف" required /></div>
+            <div><label>رقم الهاتف 2 (اختياري)</label><input name="رقم الهاتف 2" /></div>
+            <div><label>المنطقة *</label><input name="المنطقة" required /></div>
+            <div>
+              <label>ستاندات *</label>
+              <select name="ستاندات" required>
+                <option value="" disabled selected hidden>اختر الستاند</option>
+                <option value="ليز">ليز</option>
+                <option value="دوريتوس">دوريتوس</option>
+                <option value="جديد70سم">جديد70سم</option>
+                <option value="جديد100سم">جديد100سم</option>
+                <option value="لايوجد">لايوجد</option>
+              </select>
+            </div>
+            <div>
+              <label>حالة QR *</label>
+              <select name="حالة QR" required>
+                <option value="" disabled selected hidden>اختر حالة QR</option>
+                <option value="لم يسلم">لم يسلم</option>
+                <option value="تم التسليم">تم التسليم</option>
+                <option value="مغلق">مغلق</option>
+              </select>
+            </div>
+            <div>
+              <label>حالة التدقيق *</label>
+              <select name="حالة التدقيق" required>
+                <option value="" disabled selected hidden>اختر حالة التدقيق</option>
+                <option value="قيد الانتظار">قيد الانتظار</option>
+                <option value="تم التحديث">تم التحديث</option>
+                <option value="مغلق">مغلق</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:10px;"><label>تفاصيل العنوان *</label><textarea name="تفاصيل العنوان" rows="2" required></textarea></div>
+          <div style="margin-top:10px;">
+            <label>GPS (اختياري بالأوفلاين)</label>
+            <div style="display:flex;gap:8px;">
+              <input name="GPS" placeholder="lat,lng" />
+              <button type="button" class="btn btn-ghost" id="gpsBtn">التقاط GPS</button>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn btn-ok" id="saveBtn">حفظ التعديل</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_API = 'qr_app_api_url_v1';
+    const STORAGE_USER = 'qr_app_user_v1';
+    const STORAGE_PIN = 'qr_app_pin_v1';
+    const STORAGE_ROWS = 'qr_app_rows_v1';
+    const STORAGE_QUEUE = 'qr_app_queue_v1';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxenUwmnAaR1oFf95kXRI692P1aoKQTq_Go_QMmBEH1bAzus5iuHLGkuZDImQ47m3YC/exec';
+    const EDITABLE_COLS = ['اسم العميل','رقم الهاتف','رقم الهاتف 2','المنطقة','تفاصيل العنوان','ستاندات','حالة QR','حالة التدقيق','GPS','المدقق'];
+
+    let allRows = [], filteredRows = [], selectedClientId = null;
+    let currentUser = { username: '', name: '', role: 'user' };
+    const $ = (id) => document.getElementById(id);
+
+    function resolveApiUrl() {
+      const stored = (localStorage.getItem(STORAGE_API) || '').trim();
+      if (/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(stored)) {
+        return stored;
+      }
+      if (stored) localStorage.removeItem(STORAGE_API);
+      return DEFAULT_API_URL;
+    }
+
+    function resolveAudioSrc() {
+      return window.location.pathname.includes('/frontend/')
+        ? '../assets/intro.mp3'
+        : './assets/intro.mp3';
+    }
+
+    function playFallbackChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [659.25, 783.99, 1318.5, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.08 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.08);
+          osc.stop(ctx.currentTime + idx * 0.08 + 0.26);
+        });
+      } catch (_) {}
+    }
+
+    const introAudioEl = $('introAudio');
+    introAudioEl.src = resolveAudioSrc();
+    introAudioEl.addEventListener('error', () => {
+      console.warn('تعذر تحميل intro.mp3 من:', introAudioEl.src);
+    });
+
+    function playLoginSuccessAudio() {
+      const audio = $('introAudio');
+      if (!audio) {
+        playFallbackChime();
+        return;
+      }
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => playFallbackChime());
+        }
+      } catch (_) {
+        playFallbackChime();
+      }
+    }
+
+    function showToast(msg) {
+      const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+      clearTimeout(window._tt); window._tt = setTimeout(() => t.style.display = 'none', 3200);
+    }
+
+    function stripDiacritics_(s) {
+      return String(s || '').replace(/[\u064B-\u065F\u0670]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function canonicalAuditStatus(status) {
+      const clean = stripDiacritics_(status);
+      if (clean === 'تم التحديث' || clean === 'تم التعديل') return 'تم التحديث';
+      if (clean === 'مغلق') return 'مغلق';
+      return 'قيد الانتظار';
+    }
+
+    function canonicalQrStatus(status) {
+      const clean = stripDiacritics_(status);
+      if (clean === 'تم التسليم' || clean === 'مسلم') return 'تم التسليم';
+      if (clean === 'مغلق') return 'مغلق';
+      if (clean === 'لم يسلم') return 'لم يسلم';
+      return '';
+    }
+
+    function applyRoleUI() {
+      const isAdmin = currentUser.role === 'admin';
+      $('adminApiBox').style.display = isAdmin ? 'inline-flex' : 'none';
+      const auditorEl = $('editForm').elements['المدقق'];
+      if (auditorEl) {
+        auditorEl.disabled = !isAdmin;
+        if (!isAdmin && currentUser.name) {
+          auditorEl.value = currentUser.name;
+        } else if (isAdmin && !String(auditorEl.value || '').trim()) {
+          auditorEl.value = currentUser.name || 'admin';
+        }
+      }
+    }
+
+    function getQueue() { try { return JSON.parse(localStorage.getItem(STORAGE_QUEUE) || '[]'); } catch (_) { return []; } }
+    function setQueue(q) { localStorage.setItem(STORAGE_QUEUE, JSON.stringify(q)); $('queueCount').textContent = q.length; }
+    function updateNetBadge() { $('netStatus').innerHTML = navigator.onLine ? '<strong style="color:#86efac">متصل</strong>' : '<strong style="color:#fca5a5">أوفلاين</strong>'; }
+    function updateStats() {
+      $('totalCount').textContent = allRows.length;
+      $('doneCount').textContent = allRows.filter(r => canonicalAuditStatus(r['حالة التدقيق']) === 'تم التحديث').length;
+      $('queueCount').textContent = getQueue().length;
+    }
+
+    function normalizeAr(s) {
+      return stripDiacritics_(s).toLowerCase().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+        .replace(/[أإآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+    }
+
+    function populateRepFilter() {
+      const reps = [...new Set(allRows.map(r => String(r['رقم المندوب'] || '').trim()).filter(Boolean))].sort();
+      const sel = $('repFilter'), cur = sel.value;
+      sel.innerHTML = '<option value="">كل المندوبين</option>' + reps.map(r => `<option value="${r}">مندوب ${r}</option>`).join('');
+      sel.value = cur;
+    }
+
+    function applyFilters() {
+      const q = normalizeAr($('searchInput').value), rep = $('repFilter').value, audit = $('auditFilter').value, qr = $('qrFilter').value;
+      filteredRows = allRows.filter(r => {
+        if (rep && String(r['رقم المندوب'] || '').trim() !== rep) return false;
+        if (audit && canonicalAuditStatus(r['حالة التدقيق']) !== audit) return false;
+        if (qr && canonicalQrStatus(r['حالة QR']) !== qr) return false;
+        if (!q) return true;
+        return normalizeAr([r['#'],r['رقم العميل'],r['رمز الحساب'],r['رقم المندوب'],r['اسم العميل'],r['رقم الهاتف'],r['المنطقة'],r['تفاصيل العنوان']].join(' ')).includes(q);
+      });
+      renderList();
+    }
+
+    function getAuditTag(status) {
+      const s = canonicalAuditStatus(status);
+      if (s === 'تم التحديث') return { text: 'تم التحديث', cls: 'tag-done' };
+      if (s === 'مغلق') return { text: 'مغلق', cls: 'tag-closed' };
+      return { text: 'قيد الانتظار', cls: 'tag-wait' };
+    }
+
+    function renderList() {
+      $('resultCount').textContent = filteredRows.length;
+      const list = $('clientList');
+      list.innerHTML = filteredRows.slice(0, 200).map(r => {
+        const tag = getAuditTag(r['حالة التدقيق']);
+        const active = String(r['رقم العميل']) === String(selectedClientId) ? 'active' : '';
+        return `<div class="item ${active}" data-id="${r['رقم العميل']}">
+          <div class="item-top"><span># <strong>${r['#']||'-'}</strong> | مندوب <strong>${r['رقم المندوب']||'-'}</strong></span><span class="${tag.cls}">${tag.text}</span></div>
+          <div class="item-name">${r['اسم العميل']||'بدون اسم'}</div>
+          <div class="item-top"><span>عميل: ${r['رقم العميل']} | حساب: ${r['رمز الحساب']}</span><span>${r['رقم الهاتف']||''}</span></div>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('.item').forEach(el => el.addEventListener('click', () => selectClient(el.dataset.id)));
+    }
+
+    function selectClient(id) {
+      const row = allRows.find(r => String(r['رقم العميل']) === String(id));
+      if (!row) return;
+      selectedClientId = String(id);
+      renderList();
+      $('emptyState').style.display = 'none';
+      const form = $('editForm'); form.style.display = 'block';
+      $('roHash').textContent = row['#'] || '-'; $('roRep').textContent = row['رقم المندوب'] || '-';
+      $('roId').textContent = row['رقم العميل'] || '-'; $('roAcc').textContent = row['رمز الحساب'] || '-';
+      const status = canonicalAuditStatus(row['حالة التدقيق']);
+      const tag = getAuditTag(status);
+      $('auditBadge').textContent = tag.text;
+      $('auditBadge').className = tag.cls;
+      const isDoneOrClosed = status === 'تم التحديث' || status === 'مغلق';
+      $('alreadyEditedAlert').style.display = isDoneOrClosed ? 'block' : 'none';
+      $('prevAuditor').textContent = row['المدقق'] || 'غير مسمّى';
+      EDITABLE_COLS.forEach(c => {
+        if (!form.elements[c]) return;
+        if (c === 'حالة التدقيق') {
+          form.elements[c].value = row[c] ? status : '';
+        } else if (c === 'حالة QR') {
+          form.elements[c].value = canonicalQrStatus(row[c]);
+        } else {
+          form.elements[c].value = row[c] || '';
+        }
+      });
+      applyRoleUI();
+      if (currentUser.role === 'admin' && !String(form.elements['المدقق'].value || '').trim()) {
+        form.elements['المدقق'].value = currentUser.name || 'admin';
+      }
+    }
+
+    async function fetchRows(selectedUser) {
+      const url = resolveApiUrl();
+      const pin = (localStorage.getItem(STORAGE_PIN) || '').trim();
+      const expected = (selectedUser || localStorage.getItem(STORAGE_USER) || '').trim();
+      if (!pin) throw new Error('PIN غير محفوظ.');
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(`${url}${sep}pin=${encodeURIComponent(pin)}&username=${encodeURIComponent(expected)}`);
+      const rawText = await res.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (_) {
+        throw new Error('السيرفر أرجع HTML بدل JSON. تحقق من صلاحية Anyone في Apps Script.');
+      }
+      if (!data.ok) throw new Error(data.error || 'فشل التحميل');
+      currentUser = data.user || { username: expected, name: expected, role: 'user' };
+      $('roleBadge').textContent = `${currentUser.name} (${currentUser.role})`;
+      $('apiUrlInput').value = url;
+      applyRoleUI();
+      allRows = data.rows || [];
+      localStorage.setItem(STORAGE_ROWS, JSON.stringify(allRows));
+      populateRepFilter(); updateStats(); applyFilters();
+      showToast(`تم تحميل ${allRows.length} سجل`);
+    }
+
+    $('enterBtn').addEventListener('click', async () => {
+      const u = $('loginUserInput').value.trim();
+      const p = $('loginPinInput').value.trim();
+      if (!u || !p) { $('loginError').textContent = 'اختر المستخدم وأدخل PIN.'; return; }
+      $('enterBtn').disabled = true; $('loginError').textContent = 'جاري التحقق...';
+      try {
+        localStorage.setItem(STORAGE_USER, u);
+        localStorage.setItem(STORAGE_PIN, p);
+        await fetchRows(u);
+        playLoginSuccessAudio();
+        $('splash').style.display = 'none';
+        $('loginError').textContent = '';
+      } catch (err) {
+        const cached = localStorage.getItem(STORAGE_ROWS);
+        if (!navigator.onLine && cached && localStorage.getItem(STORAGE_USER) === u && localStorage.getItem(STORAGE_PIN) === p) {
+          allRows = JSON.parse(cached);
+          currentUser = { username: u, name: u, role: u === 'admin' ? 'admin' : 'user' };
+          $('roleBadge').textContent = `${currentUser.name} (offline)`;
+          applyRoleUI(); populateRepFilter(); updateStats(); applyFilters();
+          playLoginSuccessAudio();
+          $('splash').style.display = 'none';
+          showToast('تم الدخول أوفلاين');
+        } else {
+          $('loginError').textContent = err.message;
+        }
+      } finally { $('enterBtn').disabled = false; }
+    });
+
+    $('saveApiBtn').addEventListener('click', () => {
+      const v = $('apiUrlInput').value.trim();
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(v)) {
+        return showToast('أدخل رابط /exec صحيح');
+      }
+      localStorage.setItem(STORAGE_API, v);
+      showToast('تم حفظ الرابط');
+    });
+
+    $('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_PIN); $('loginPinInput').value = ''; $('splash').style.display = 'flex';
+    });
+
+    $('reloadBtn').addEventListener('click', () => fetchRows().catch(e => showToast(e.message)));
+    $('clearFiltersBtn').addEventListener('click', () => { $('searchInput').value = $('repFilter').value = $('auditFilter').value = $('qrFilter').value = ''; applyFilters(); });
+    ['searchInput','repFilter','auditFilter','qrFilter'].forEach(id => { $(id).addEventListener('input', applyFilters); $(id).addEventListener('change', applyFilters); });
+
+    $('gpsBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) return showToast('GPS غير مدعوم في هذا المتصفح');
+      const gpsBtn = $('gpsBtn');
+      const gpsInput = $('editForm').elements['GPS'];
+      const prevVal = String(gpsInput.value || '').trim();
+      gpsBtn.disabled = true;
+      showToast('جاري البحث عن إشارة GPS (أوفلاين)...');
+
+      let settled = false;
+      let watchId = null;
+
+      const cleanup = () => {
+        gpsBtn.disabled = false;
+        if (watchId !== null) {
+          try { navigator.geolocation.clearWatch(watchId); } catch (_) {}
+          watchId = null;
+        }
+      };
+
+      const onSuccess = (p) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        gpsInput.value = `${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`;
+        showToast('تم التقاط GPS');
+      };
+
+      const fallbackTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        showToast(
+          'تعذر التقاط GPS بالأوفلاين. يمكنك الحفظ بدونه أو إدخال lat,lng يدوياً' +
+          (prevVal ? ' (السابق محفوظ)' : '')
+        );
+      }, 15000);
+
+      const startWatchFallback = () => {
+        if (settled || watchId !== null) return;
+        try {
+          watchId = navigator.geolocation.watchPosition(
+            (p) => {
+              clearTimeout(fallbackTimer);
+              onSuccess(p);
+            },
+            () => {},
+            { enableHighAccuracy: true, maximumAge: 600000 }
+          );
+        } catch (_) {}
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        (p) => { clearTimeout(fallbackTimer); onSuccess(p); },
+        (err) => {
+          if (err && err.code === 1) {
+            settled = true;
+            clearTimeout(fallbackTimer);
+            cleanup();
+            showToast('تم رفض صلاحية الموقع. فعّل Location للمتصفح أو احفظ بدون GPS.');
+            return;
+          }
+          startWatchFallback();
+        },
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 600000 }
+      );
+    });
+
+    $('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); if (!selectedClientId) return;
+      const form = e.target;
+      const requiredFields = ['اسم العميل', 'رقم الهاتف', 'المنطقة', 'ستاندات', 'حالة QR', 'حالة التدقيق', 'تفاصيل العنوان'];
+      const missing = requiredFields.filter(name => !String(form.elements[name]?.value || '').trim());
+      if (missing.length) {
+        return showToast('يرجى تعبئة الحقول الإلزامية: ' + missing.join('، '));
+      }
+      const gpsVal = String(form.elements['GPS']?.value || '').trim();
+      if (gpsVal && !/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(gpsVal)) {
+        return showToast('صيغة GPS يجب أن تكون lat,lng (مثلاً 36.199170,37.137642) أو اتركها فارغة');
+      }
+
+      const updates = {};
+      EDITABLE_COLS.forEach(c => {
+        if (form.elements[c]) updates[c] = form.elements[c].value;
+      });
+      updates['حالة التدقيق'] = canonicalAuditStatus(updates['حالة التدقيق']);
+      updates['حالة QR'] = canonicalQrStatus(updates['حالة QR']);
+      if (currentUser.role !== 'admin') updates['المدقق'] = currentUser.name;
+
+      const payload = {
+        clientId: selectedClientId,
+        username: currentUser.username,
+        pin: (localStorage.getItem(STORAGE_PIN) || '').trim(),
+        updates
+      };
+      const url = resolveApiUrl();
+      try {
+        if (!navigator.onLine) {
+          const q = getQueue(); q.push(payload); setQueue(q); showToast('حُفظ محلياً بانتظار المزامنة');
+        } else {
+          const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+          const rawText = await res.text();
+          let data;
+          try { data = JSON.parse(rawText); } catch (_) { throw new Error('السيرفر أرجع HTML بدل JSON'); }
+          if (!data.ok) throw new Error(data.error || 'فشل الحفظ');
+          showToast('تم الحفظ في الشيت');
+        }
+        const row = allRows.find(r => String(r['رقم العميل']) === String(selectedClientId));
+        if (row) Object.assign(row, updates);
+        localStorage.setItem(STORAGE_ROWS, JSON.stringify(allRows));
+        updateStats(); applyFilters(); selectClient(selectedClientId);
+      } catch (err) { showToast('خطأ بالحفظ: ' + err.message); }
+    });
+
+    async function syncQueue() {
+      const q = getQueue(), url = resolveApiUrl();
+      if (!q.length || !navigator.onLine) return showToast('لا يوجد ما يُزامن');
+      const rem = [];
+      for (const item of q) {
+        try {
+          const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(item) });
+          const rawText = await res.text();
+          const d = JSON.parse(rawText);
+          if (!d.ok) throw new Error();
+        } catch (_) { rem.push(item); }
+      }
+      setQueue(rem); showToast('اكتملت المزامنة'); await fetchRows();
+    }
+    $('syncBtn').addEventListener('click', syncQueue);
+    window.addEventListener('online', () => { updateNetBadge(); syncQueue(); });
+    window.addEventListener('offline', updateNetBadge);
+
+    $('loginUserInput').value = localStorage.getItem(STORAGE_USER) || '';
+    $('apiUrlInput').value = resolveApiUrl();
+    updateNetBadge(); updateStats();
+  </script>
+</body>
+</html>
