@@ -116,7 +116,7 @@
     </div>
 
     <div class="controls" id="controlsPanel">
-      <input id="searchInput" placeholder="بحث مرن: اسم، هاتف، رمز حساب، رقم عميل، عنوان..." />
+      <input id="searchInput" placeholder="بحث مرن: اسم، هاتف، رمز حساب، رقم عميل، عنوان، ملاحظات..." />
       <select id="repFilter"><option value="">كل المندوبين</option></select>
       <select id="auditFilter">
         <option value="">كل حالات التدقيق</option>
@@ -189,6 +189,7 @@
             </div>
           </div>
           <div style="margin-top:10px;"><label>تفاصيل العنوان *</label><textarea name="تفاصيل العنوان" rows="2" required></textarea></div>
+          <div style="margin-top:10px;"><label>ملاحظات (اختياري)</label><textarea name="ملاحظات" rows="2" placeholder="أي ملاحظات إضافية..."></textarea></div>
           <div style="margin-top:10px;">
             <label>GPS (اختياري بالأوفلاين)</label>
             <div style="display:flex;gap:8px;">
@@ -211,7 +212,7 @@
     const STORAGE_ROWS = 'qr_app_rows_v1';
     const STORAGE_QUEUE = 'qr_app_queue_v1';
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxenUwmnAaR1oFf95kXRI692P1aoKQTq_Go_QMmBEH1bAzus5iuHLGkuZDImQ47m3YC/exec';
-    const EDITABLE_COLS = ['اسم العميل','رقم الهاتف','رقم الهاتف 2','المنطقة','تفاصيل العنوان','ستاندات','حالة QR','حالة التدقيق','GPS','المدقق'];
+    const EDITABLE_COLS = ['اسم العميل','رقم الهاتف','رقم الهاتف 2','المنطقة','تفاصيل العنوان','ستاندات','حالة QR','حالة التدقيق','GPS','المدقق','ملاحظات'];
 
     let allRows = [], filteredRows = [], selectedClientId = null;
     let currentUser = { username: '', name: '', role: 'user' };
@@ -344,7 +345,7 @@
         if (audit && canonicalAuditStatus(r['حالة التدقيق']) !== audit) return false;
         if (qr && canonicalQrStatus(r['حالة QR']) !== qr) return false;
         if (!q) return true;
-        return normalizeAr([r['#'],r['رقم العميل'],r['رمز الحساب'],r['رقم المندوب'],r['اسم العميل'],r['رقم الهاتف'],r['المنطقة'],r['تفاصيل العنوان']].join(' ')).includes(q);
+        return normalizeAr([r['#'],r['رقم العميل'],r['رمز الحساب'],r['رقم المندوب'],r['اسم العميل'],r['رقم الهاتف'],r['المنطقة'],r['تفاصيل العنوان'],r['ملاحظات']].join(' ')).includes(q);
       });
       renderList();
     }
